@@ -1,0 +1,75 @@
+# PlatformIO
+.pio/
+build/
+
+# IDE
+.vscode/
+.idea/
+
+# Secrets and configuration
+lib/config/secrets.h
+*.secret
+*.key
+
+# Environment files
+.env
+.env.local
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Binary files
+*.bin
+*.elf
+*.hex
+*.eep
+*.lss
+*.sym
+*.map
+
+# Logs
+*.log
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Platform specific
+*.swp
+*.swo
+*.bak
+*.tmp
+*.old
+
+# Build artifacts
+*.o
+*.a
+*.so
+*.dll
+*.dylib
+
+# Dependency directories
+deps/
+lib_deps/
+
+# Test files
+test/*
+!test/.gitkeep
+
+# Script output
+*.txt
+*.csv
+*.json
+
+# Shared library build artifacts
+lib/**/build/
+lib/**/*.o
+lib/**/*.a
