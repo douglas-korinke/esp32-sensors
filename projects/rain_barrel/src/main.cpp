@@ -1,12 +1,12 @@
 #include <Arduino.h>
 #include <WiFi.h>
+#include <NewPing.h>
 #include "config.h"
 #include "secrets.h"
 #include "mqtt_client.h"
-#include "ultrasonic.h"
 
-// Rain barrel sensor
-UltrasonicSensor ultrasonic(TRIGGER_PIN, ECHO_PIN);
+#define MAX_DISTANCE 200 // Maximum distance in cm
+NewPing ultrasonic(TRIGGER_PIN, ECHO_PIN, MAX_DISTANCE);
 MQTTClient mqtt(MQTT_SERVER, MQTT_PORT, "rain_barrel_sensor");
 
 void setup() {
@@ -25,24 +25,32 @@ void setup() {
     Serial.println("WiFi connected");
     Serial.println("IP address: " + WiFi.localIP().toString());
     
-    // Initialize sensors
-    ultrasonic.begin();
-    
     // Initialize MQTT
     mqtt.begin();
+    
+    Serial.println("Setup complete!");
 }
 
 void loop() {
-    // Read sensor
-    float distanceCm = ultrasonic.readDistanceCm();
-    float waterLevel = 100.0 - (distanceCm / 50.0 * 100.0); // Assuming 50cm max height
+    // Read sensor using NewPing
+    unsigned int distanceCm = ultrasonic.ping_cm();
+    
+    // Handle invalid readings (0 means out of range)
+    if (distanceCm == 0) {
+        distanceCm = MAX_DISTANCE; // Treat out of range as full distance
+    }
+    
+    // Calculate water level percentage (invert distance)
+    // Assuming 50cm max height for the barrel
+    float waterLevel = 100.0 - (min(distanceCm, 50) / 50.0 * 100.0);
+    waterLevel = max(0.0, min(100.0, waterLevel)); // Clamp to 0-100%
     
     // Publish to MQTT
     char payload[50];
     snprintf(payload, sizeof(payload), "%.2f", waterLevel);
     mqtt.publish(TOPIC_RAIN_BARREL, payload);
     
-    Serial.printf("Distance: %.2f cm, Water Level: %.2f%%\n", distanceCm, waterLevel);
+    Serial.printf("Distance: %u cm, Water Level: %.2f%%\n", distanceCm, waterLevel);
     
     // MQTT loop
     mqtt.loop();
