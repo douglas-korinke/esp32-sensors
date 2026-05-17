@@ -1,45 +1,40 @@
-# ESP32 Sensors Monorepo
+# ESP32 Rain Barrel Sensor
 
-A PlatformIO-based monorepo for managing multiple ESP32 sensor projects with shared libraries and configuration.
+A simplified PlatformIO project for monitoring rain barrel water levels using an ultrasonic sensor.
 
-## 📁 Structure
+## 📁 Project Structure
 
 ```
 esp32-sensors/
-├── .gitignore                  # Ignore build files, IDE configs, secrets
-├── README.md                   # This file
-│
-├── lib/                        # Shared libraries (reusable across projects)
-│   ├── mqtt_client/            # Custom MQTT wrapper (PubSubClient + WiFi)
-│   ├── sensor_utils/           # Common sensor helpers (ultrasonic, etc.)
-│   └── config/                 # Shared configuration
-│
-├── platforms/                  # PlatformIO configuration
-│   └── platformio.ini          # Global PlatformIO settings
-│
-├── projects/                   # Individual sensor projects
-│   ├── rain_barrel/            # Rain barrel water level monitor
-│   ├── irrigation/             # Soil moisture/irrigation controller
-│   ├── power_monitor/          # Power outage detector
-│   └── ...                     # Add more projects as needed
-│
-└── scripts/                    # Helper scripts
-    ├── deploy.py              # Script to flash all ESP32s via OTA
-    └── test_sensors.py         # Python script to validate sensor data
+├── src/                  # Main source code
+│   └── main.cpp          # Arduino sketch
+├── lib/                  # Libraries
+│   ├── config/           # Configuration files
+│   │   ├── config.h      # General configuration
+│   │   └── secrets.h      # Sensitive credentials (gitignored)
+│   ├── mqtt_client/      # Custom MQTT wrapper
+│   │   ├── mqtt_client.h
+│   │   └── mqtt_client.cpp
+│   └── sensor_utils/     # Sensor helpers
+│       ├── ultrasonic.h
+│       └── ultrasonic.cpp
+├── platformio.ini        # PlatformIO configuration
+└── README.md             # This file
 ```
 
 ## 🚀 Getting Started
 
 ### Prerequisites
 - [PlatformIO](https://platformio.org/) installed
-- Python 3.7+
-- ESP32 development boards
+- ESP32 development board
+- HC-SR04 Ultrasonic Sensor
+- WiFi connection
 
-### Setup
+### Installation
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/yourusername/esp32-sensors.git
+   git clone https://github.com/douglas-korinke/esp32-sensors.git
    cd esp32-sensors
    ```
 
@@ -51,179 +46,76 @@ esp32-sensors/
 3. **Configure your secrets:**
    ```bash
    cp lib/config/secrets.h.example lib/config/secrets.h
-   # Edit the file with your WiFi and MQTT credentials
+   # Edit secrets.h with your WiFi and MQTT credentials
    ```
 
 ## 🔧 Configuration
 
-### Shared Configuration
-Edit `lib/config/config.h` for common settings:
-- WiFi SSID and password placeholders
+Edit `lib/config/config.h` to set:
+- WiFi SSID and password
 - MQTT server and port
 - Sensor pin assignments
 - MQTT topics
 
-### Project-Specific Configuration
-Each project has its own `platformio.ini` that extends the global configuration:
-- `projects/rain_barrel/platformio.ini`
-- `projects/irrigation/platformio.ini`
-- `projects/power_monitor/platformio.ini`
+## 🏗️ Building and Uploading
 
-## 📦 Shared Libraries
-
-### MQTT Client
-- Location: `lib/mqtt_client/`
-- Features: Automatic reconnection, callback support, simplified API
-- Usage: See example projects
-
-### Sensor Utilities
-- Location: `lib/sensor_utils/`
-- Includes: Ultrasonic sensor helper, soil moisture utilities
-- Add more sensors as needed
-
-### Configuration
-- Location: `lib/config/`
-- `config.h`: Shared configuration (commit this)
-- `secrets.h`: Sensitive credentials (add to .gitignore)
-
-## 🏗️ Building Projects
-
-### Build All Projects
+### Build the project
 ```bash
 pio run
 ```
 
-### Build Specific Project
+### Upload to ESP32
 ```bash
-pio run -e rain_barrel
-pio run -e irrigation
-pio run -e power_monitor
+pio run --target upload
 ```
 
-### Upload to Device
+### Monitor serial output
 ```bash
-pio run -e rain_barrel -t upload
+pio device monitor
 ```
 
-### Monitor Serial Output
+### Upload via OTA (after first USB upload)
 ```bash
-pio device monitor -e rain_barrel
+pio run --target upload --upload-port 192.168.1.101
 ```
 
 ## 📡 MQTT Topics
 
-| Project | Topic | Direction | Payload Format |
-|---------|-------|-----------|----------------|
-| Rain Barrel | `sensors/rain_barrel/level` | Publish | Float (percentage) |
-| Irrigation | `sensors/irrigation/moisture` | Publish | JSON `{moisture: int, raw: int}` |
-| Irrigation | `sensors/irrigation/command` | Subscribe | String `"ON"` or `"OFF"` |
-| Power Monitor | `sensors/power/status` | Publish | JSON `{status: string, ...}` |
-
-## 🔄 OTA Updates
-
-The monorepo supports Over-The-Air updates:
-
-1. **Set device IP** in each project's `platformio.ini`:
-   ```ini
-   upload_port = 192.168.1.101
-   ```
-
-2. **Upload via OTA:**
-   ```bash
-   pio run -e rain_barrel -t upload
-   ```
-
-## 📈 Testing and Validation
-
-### Validate Sensor Data
-```bash
-python scripts/test_sensors.py --broker your_mqtt_broker --duration 60
-```
-
-### Deployment Script
-```bash
-# List available projects
-python scripts/deploy.py --list
-
-# Build all projects
-python scripts/deploy.py --build
-
-# Upload all projects
-python scripts/deploy.py --upload
-
-# Monitor specific project
-python scripts/deploy.py --monitor rain_barrel
-```
-
-## 🆕 Adding New Projects
-
-1. **Create project directory:**
-   ```bash
-   mkdir -p projects/my_new_sensor/src
-   ```
-
-2. **Create main.cpp:**
-   ```cpp
-   #include <Arduino.h>
-   #include "config.h"
-   #include "mqtt_client.h"
-   
-   MQTTClient mqtt(MQTT_SERVER, MQTT_PORT, "my_sensor");
-   
-   void setup() {
-       Serial.begin(115200);
-       // Your setup code
-   }
-   
-   void loop() {
-       // Your main loop
-       mqtt.loop();
-   }
-   ```
-
-3. **Create platformio.ini:**
-   ```ini
-   [env:my_new_sensor]
-extends = ../platforms/platformio.ini
-   
-   board = esp32dev
-   upload_port = 192.168.1.104
-   ```
-
-4. **Add to global platformio.ini:**
-   Add your environment to the `default_envs` list if you want it built by default.
+- **Publish**: `sensors/rain_barrel/level` - Water level percentage (0-100%)
 
 ## 🔌 Hardware Wiring
 
-### Rain Barrel Monitor
-- **Ultrasonic Sensor:** Trigger → GPIO 5, Echo → GPIO 18
-- **Power:** USB or 5V/3.3V
+- **Ultrasonic Sensor**: Trigger → GPIO 5, Echo → GPIO 18
+- **Power**: USB or 5V/3.3V
 
-### Irrigation Controller
-- **Soil Moisture:** Analog → GPIO 34
-- **Relay Control:** Digital → GPIO 23
-- **Power:** USB or 12V with relay
+## 📝 Calibration
 
-### Power Monitor
-- **Power Sense:** Digital → GPIO 35 (active low)
-- **LED Indicator:** GPIO 2 (built-in)
-- **Power:** USB with battery backup recommended
+The water level calculation assumes a 50cm maximum height. Adjust in `src/main.cpp`:
+
+```cpp
+float waterLevel = 100.0 - (min(distanceCm, 50) / 50.0 * 100.0);
+```
+
+## 🔄 Expanding to Monorepo
+
+This is currently a single project, but you can expand it back to a monorepo by:
+
+1. Creating separate directories for each sensor project
+2. Using PlatformIO workspaces
+3. Creating individual platformio.ini files for each project
+4. Using a root platformio.ini to tie them together
+
+## 📈 Troubleshooting
+
+- **Build errors**: Run `pio run --target clean` then rebuild
+- **Library issues**: Run `pio pkg update`
+- **Upload failures**: Check USB connection and board selection
+- **WiFi issues**: Verify credentials in secrets.h
+- **MQTT issues**: Check broker availability and topics
 
 ## 📝 License
 
-MIT License - see LICENSE file for details.
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📞 Support
-
-For issues and questions, please use the GitHub issue tracker.
+MIT License
 
 ---
 
